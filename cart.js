@@ -42,12 +42,12 @@ const sideOptions = [
   { name: 'Chips', price: 10000, image: 'images/NewImages/food/Sides/Chips.jfif' },
   { name: 'Wedges', price: 10000, image: 'images/NewImages/food/Sides/Wedges.jfif' }
 ];
-function getCartItem(button) { const card = button.closest('.menu-card'); const name = card.querySelector('h3').textContent; const size = button.dataset.size ? button.dataset.size[0].toUpperCase() + button.dataset.size.slice(1) : ''; const priceSource = button.dataset.size ? button.querySelector('strong').textContent : card.querySelector('.menu-card-price').textContent; return { key: name + '-' + size, name, size, price: priceNumber(priceSource), quantity: 1 }; }
+function getCartItem(button) { const card = button.closest('.menu-card'); const name = card.dataset.orderName || card.querySelector('h3').textContent; const size = button.dataset.size ? button.dataset.size[0].toUpperCase() + button.dataset.size.slice(1) : ''; const priceSource = button.dataset.size ? button.querySelector('strong').textContent : card.querySelector('.menu-card-price').textContent; return { key: name + '-' + size, name, size, price: priceNumber(priceSource), quantity: 1 }; }
 function pushCartItem(item) { const existing = cart.find(entry => entry.key === item.key); if (existing) existing.quantity += 1; else cart.push(item); }
 function openSidePicker(button) { let modal = document.querySelector(".side-picker"); if (!modal) { modal = document.createElement("div"); modal.className = "side-picker"; modal.innerHTML = `<div class="side-picker-backdrop" data-side-close></div><div class="side-picker-panel" role="dialog" aria-modal="true" aria-labelledby="side-picker-title"><button class="side-picker-close" type="button" data-side-close aria-label="Close side selection">×</button><span class="card-kicker">Build your plate</span><h2 id="side-picker-title">Choose your<br /><em>sides.</em></h2><p>Select what you would like served with this dish.</p><div class="side-picker-options">${sideOptions.map((side, index) => `<label class="side-option"><input type="checkbox" value="${index}"><span class="side-option-thumb"><img src="${side.image}" alt="${side.name}" loading="lazy"></span><span class="side-option-copy"><strong>${side.name}</strong><small>${cartFormat(side.price)}</small></span></label>`).join("")}</div><button class="button button-blue side-picker-confirm" type="button">Add dish &amp; sides <span>+</span></button></div>`; document.body.appendChild(modal); modal.addEventListener("click", event => { if (event.target.closest("[data-side-close]")) modal.classList.remove("is-open"); if (event.target.closest(".side-picker-confirm")) { const main = getCartItem(modal._button); pushCartItem(main); modal.querySelectorAll("input:checked").forEach(input => { const side = sideOptions[Number(input.value)]; pushCartItem({ key: side.name, name: side.name, size: "Side", price: side.price, quantity: 1 }); }); modal.querySelectorAll("input").forEach(input => { input.checked = false; }); modal.classList.remove("is-open"); updateCart(); } }); } modal._button = button; modal.classList.add("is-open"); }
 function addToCart(button) {
   const card = button.closest('.menu-card');
-  const name = card.querySelector('h3').textContent;
+  const name = card.dataset.orderName || card.querySelector('h3').textContent;
   const size = button.dataset.size ? button.dataset.size[0].toUpperCase() + button.dataset.size.slice(1) : '';
   const priceSource = button.dataset.size ? button.querySelector('strong').textContent : card.querySelector('.menu-card-price').textContent;
   const price = priceNumber(priceSource);
@@ -89,7 +89,7 @@ checkoutForm.addEventListener('submit', event => {
   if (name.length < 2 || phone.replace(/[^0-9+]/g, '').length < 7) { checkoutError.textContent = 'Please enter your name and a valid phone number.'; return; }
   const lines = cart.map(item => `${item.quantity} × ${item.name}${item.size ? ` (${item.size})` : ''} — ${cartFormat(item.price * item.quantity)}`).join(String.fromCharCode(10));
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const message = `Hello Drift & Dine Spot,\n\nI'm ${name}. I'd like to place this order:\n${lines}\n\nTotal: ${cartFormat(total)}\nPhone: ${phone}${note ? `\nNote: ${note}` : ''}`;
+  const message = `Hello Black Room Lounge,\n\nI'm ${name}. I'd like to place this order:\n${lines}\n\nTotal: ${cartFormat(total)}\nPhone: ${phone}${note ? `\nNote: ${note}` : ''}`;
   window.open(`https://wa.me/256774258619?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
 });
 

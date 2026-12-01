@@ -86,7 +86,7 @@ const itemImageOverrides = {
   'Platter for 4 pax': 'images/NewImages/food/sharing-platter-for-four-compressed.jpg',
   'Platter for 8 pax': 'images/NewImages/food/platters-category-compressed.jpg'
 };
-const sizeLabels = { small: 'Small', large: 'Large', kilo: 'Kilo', half: 'Half', quarter: 'Quarter', full: 'Full' };
+const sizeLabels = { small: 'Small', large: 'Large', kilo: 'Kilo', half: 'Half', quarter: 'Quarter', full: 'Full', '75cl Bottle': '75cl Bottle', '70cl Bottle': '70cl Bottle', '1L Bottle': '1L Bottle', '1.5L Bottle': '1.5L Bottle', Tot: 'Tot' };
 const weightVariants = {
   goat: [
     { name: 'Wetfry Goat Meat', description: 'Wet-fry goat meat served with your favourite sides.', sizes: { kilo: 'UGX 45,000', half: 'UGX 25,000', quarter: 'UGX 15,000' }, image: 'images/NewImages/food/Goat-Corner/Wet-Fry Goat Meat.png', waterIncluded: true },
@@ -119,39 +119,245 @@ Object.entries(weightVariants).forEach(([category, items]) => {
 });
 
 menuItems.splice(0, menuItems.length, ...normalizedMenuItems);
+menuItems.forEach(item => {
+  if (item.category === 'hotdrinks') {
+    item.category = 'drinks';
+    item.drinkType = 'Hot Drinks';
+  }
+});
+menuItems.push(...window.blackRoomDrinkMenu.map(item => ({
+  ...item,
+  image: null
+})));
 const encodeAssetUrl = (url) => encodeURI(url).replace(/\(/g, '%28').replace(/\)/g, '%29');
 menuItems.forEach(item => {
   const override = itemImageOverrides[item.name];
-  item.image = encodeAssetUrl(override || item.image);
+  item.image = (override || item.image) ? encodeAssetUrl(override || item.image) : '';
   const inMealWaterGroup = ['goat', 'fish', 'beef', 'chicken', 'pilau', 'platters'].includes(item.category);
   item.waterIncluded = item.category === 'pizza' || inMealWaterGroup || item.name === 'Chicken Wrap' || item.name === 'Egg Wrap';
 });
 const menuGrid = document.querySelector('#menu-grid');
-const menuCategoryGrid = document.querySelector('.menu-category-grid');
-const sideTab = menuCategoryGrid.querySelector("[data-category=sides]"); if (sideTab) sideTab.remove(); ["all", "breakfast", "hotdrinks", "goat", "fish", "chicken", "beef", "pilau", "pizza", "platters"].forEach(category => { const tab = menuCategoryGrid.querySelector("[data-category=" + category + "]"); if (tab) menuCategoryGrid.appendChild(tab); });
-const tabs = document.querySelectorAll('.menu-category-grid button');
-const menuGroups = ['breakfast', 'hotdrinks', 'goat', 'fish', 'chicken', 'beef', 'pilau', 'pizza', 'platters'];
-const categoryLabels = { breakfast: 'Breakfast', hotdrinks: 'Hot drinks', goat: 'Goat corner &amp; sides', fish: 'Fish corner', chicken: 'Chicken corner &amp; sides', beef: 'Beef corner', pilau: 'Pilau &amp; wraps', pizza: 'Pizza', platters: 'Platters' };
+const menuGateway = document.querySelector('#menu-gateway');
+const menuContent = document.querySelector('#menu-content');
+const menuHeading = document.querySelector('#menu-path-heading');
+const menuFoot = document.querySelector('.menu-foot');
+const foodCategoryGrid = document.querySelector('.menu-category-grid');
+const drinkTypeNav = document.querySelector('#drink-type-nav');
+['all', 'breakfast', 'sides', 'goat', 'fish', 'chicken', 'beef', 'pilau', 'pizza', 'platters'].forEach(category => {
+  const tab = foodCategoryGrid.querySelector('[data-category=' + category + ']');
+  if (tab) foodCategoryGrid.appendChild(tab);
+});
+const foodTabs = [...foodCategoryGrid.querySelectorAll('button')];
+const drinkOrder = ['Juices', 'Soft Drinks', 'Health Corner', 'Mocktails', 'Milk Shakes', 'Ice Cream', 'Smoothies', 'Hot Drinks', 'Cocktails', 'Gin', 'Tequila', 'Aperitifs', 'Single Malt', 'Liqueurs', 'Irish Whiskey', 'Blended Whisky', 'Bourbon', 'Johnnie Walker', 'Vodka', 'Rum', 'Sparkling Wine', 'Cognac', 'Nederburg', 'KWV', 'Fragolino', 'Four Cousins', 'Robertson', 'Other Beverages'];
+// Explicit zero-based tile positions in the 4-column × 7-row sprite. Tiles are chosen by visible subject, not menu order.
+const drinkSpriteTileByType = {
+  'Juices': 0, 'Soft Drinks': 4, 'Health Corner': 6, 'Mocktails': 8,
+  'Milk Shakes': 9, 'Ice Cream': 10, 'Smoothies': 11, 'Hot Drinks': 12,
+  'Cocktails': 13, 'Gin': 14, 'Aperitifs': 16,
+  'Single Malt': 17, 'Liqueurs': 18, 'Irish Whiskey': 19, 'Blended Whisky': 20,
+  'Bourbon': 21, 'Johnnie Walker': 22, 'Vodka': 23, 'Rum': 24,
+  'Sparkling Wine': 25, 'Cognac': 15, 'Nederburg': 26, 'Other Beverages': 27,
+};
+// Unique generic illustrations fill sprite gaps for categories without a relevant tile; these are not product photos.
+const drinkCategoryIllustrations = {
+  'Tequila': 'images/NewImages/drink-categories/tequila-generic-category-ai.jpg',
+  'KWV': 'images/NewImages/drink-categories/wine-pour-red-generic-category-ai.jpg',
+  'Fragolino': 'images/NewImages/drink-categories/wine-rose-generic-category-ai.jpg',
+  'Four Cousins': 'images/NewImages/drink-categories/wine-pair-generic-category-ai.jpg',
+  'Robertson': 'images/NewImages/drink-categories/wine-still-life-generic-category-ai.jpg',
+};
+const drinkCategoryImages = {
+  'All drinks': 'images/NewImages/black-room-drinks-category-ai.png',
+};
+const drinkCategorySprite = 'images/NewImages/black-room-drink-category-sprite-ai.png';
+const drinkItems = menuItems.filter(item => item.category === 'drinks');
+const drinkTypes = [...new Set(drinkItems.map(item => item.drinkType))].sort((a, b) => drinkOrder.indexOf(a) - drinkOrder.indexOf(b));
+const drinkTypeNavButtons = new Map();
+const foodGroups = ['breakfast', 'sides', 'goat', 'fish', 'chicken', 'beef', 'pilau', 'pizza', 'platters'];
+const categoryLabels = { breakfast: 'Breakfast', sides: 'Side dishes', goat: 'Goat corner &amp; sides', fish: 'Fish corner', chicken: 'Chicken corner &amp; sides', beef: 'Beef corner', pilau: 'Pilau &amp; wraps', pizza: 'Pizza', platters: 'Platters' };
 function waterBadgeMarkup(item) {
   if (!item.waterIncluded) return '';
   const label = item.category === 'pizza' ? 'Free two bottles of water for every pizza.' : 'Free bottle of water for every plate of meal.';
-  const bottleSrc = 'images/bottle.jfif';
-  return '<span class=\'water-badge' + (item.category === 'pizza' ? ' water-badge--pizza' : '') + '\'><img class=\'water-bottle\' src=\'' + bottleSrc + '\' alt=\'Water bottle\' loading=\'lazy\' />' + label + '</span>';
+  return '<span class=\'water-badge' + (item.category === 'pizza' ? ' water-badge--pizza' : '') + '\'><svg class=\'water-bottle\' viewBox=\'0 0 16 20\' aria-hidden=\'true\'><path d=\'M6 1h4v3l2 2v11.5c0 .8-.7 1.5-1.5 1.5h-5C4.7 19 4 18.3 4 17.5V6l2-2V1Zm0 3h4M4.5 8h7\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'1.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>' + label + '</span>';
 }
+const escapeMenuText = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 function priceMarkup(item, index) {
   const isSideOptional = ['goat', 'chicken'].includes(item.category);
   const sizeButtons = item.sizes ? Object.entries(item.sizes).map(([size, value]) => '<button type=\'button\' class=\'menu-add\' data-add-item data-item-index=\'' + index + '\' data-size=\'' + size + '\'><span>' + (sizeLabels[size] || size[0].toUpperCase() + size.slice(1)) + '</span><strong>' + value + '</strong></button>').join('') : '<button type=\'button\' class=\'menu-add menu-add-single\' data-add-item data-item-index=\'' + index + '\'><span>Add to order</span><strong>+ </strong></button>';
   const sidesButton = isSideOptional ? '<button type=\'button\' class=\'menu-add menu-add-sides\' data-add-sides data-item-index=\'' + index + '\'><span>Pick sides</span><strong>+</strong></button>' : '';
   return '<div class=\'menu-order-options\'>' + sizeButtons + sidesButton + '</div>';
 }
-function cardMarkup(item) { const index = menuItems.indexOf(item); const priceHtml = item.sizes ? '<span class=\'menu-card-price menu-card-sizes\'>' + Object.entries(item.sizes).map(([size, value]) => '<span><small>' + (sizeLabels[size] || size) + '</small><strong>' + value + '</strong></span>').join('') + '</span>' : '<span class=\'menu-card-price\'>' + item.price + '</span>'; return '<article class=\'menu-card\'><div class=\'menu-card-image\'><img src=\'' + item.image + '\' alt=\'' + item.name + '\' loading=\'lazy\'></div><div class=\'menu-card-body\'><div class=\'menu-card-top\'><h3>' + item.name + '</h3>' + priceHtml + '</div><p>' + item.description + '</p>' + waterBadgeMarkup(item) + priceMarkup(item, index) + '</div></article>'; }
-function centerCategoryTab(button) { const strip = document.querySelector('.menu-category-grid'); if (!strip || strip.scrollWidth <= strip.clientWidth) return; const target = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2; strip.scrollTo({ left: Math.max(0, Math.min(target, strip.scrollWidth - strip.clientWidth)), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
-function setActive(category, centerTab = true) { tabs.forEach(button => { const active = button.dataset.category === category; const wasActive = button.classList.contains('active'); button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); if (active && centerTab && !wasActive) centerCategoryTab(button); }); }
-function observeMenuSections() { if (window.menuScrollHandler) { window.removeEventListener('scroll', window.menuScrollHandler); window.removeEventListener('resize', window.menuScrollHandler); } window.menuScrollHandler = () => { const sections = [...document.querySelectorAll('[data-menu-section]')]; if (!sections.length) return; const menuRect = menuGrid.getBoundingClientRect(); if (menuRect.top > window.innerHeight * 0.75 || menuRect.bottom < 150) { setActive('all', false); return; } const marker = Math.max(155, Math.min(245, window.innerHeight * 0.28)); const current = sections.filter(section => section.getBoundingClientRect().top <= marker).pop(); setActive(current ? current.dataset.menuSection : 'all'); }; window.addEventListener('scroll', window.menuScrollHandler, { passive: true }); window.addEventListener('resize', window.menuScrollHandler, { passive: true }); requestAnimationFrame(window.menuScrollHandler); }
-function renderMenu(category = "all") { const itemsForGroup = group => { const main = menuItems.filter(item => item.category === group); return main; }; if (category === "all") { menuGrid.innerHTML = menuGroups.map(group => "<section class=menu-category-section data-menu-section=" + group + "><div class=menu-section-heading><span>" + categoryLabels[group] + "</span></div><div class=menu-section-grid>" + itemsForGroup(group).map(cardMarkup).join("") + "</div></section>").join(""); observeMenuSections(); } else { menuGrid.innerHTML = itemsForGroup(category).map(cardMarkup).join(""); if (window.menuObserver) window.menuObserver.disconnect(); } }
-tabs.forEach(tab => tab.addEventListener('click', () => { const category = tab.dataset.category; setActive(category); if (category === 'all') { renderMenu('all'); document.querySelector('[data-menu-section]').scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { renderMenu('all'); const section = document.querySelector('[data-menu-section=' + category + ']'); if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
-renderMenu('all');
+function cardMarkup(item) {
+  const index = menuItems.indexOf(item);
+  const safeName = escapeMenuText(item.name);
+  const orderName = item.category === 'drinks' ? escapeMenuText(item.drinkType + ' — ' + item.name) : safeName;
+  const drinkTypeAttribute = item.category === 'drinks' ? ' data-order-name="' + orderName + '"' : '';
+  const priceHtml = item.sizes ? '<span class=\'menu-card-price menu-card-sizes\'>' + Object.entries(item.sizes).map(([size, value]) => '<span><small>' + (sizeLabels[size] || size) + '</small><strong>' + value + '</strong></span>').join('') + '</span>' : '<span class=\'menu-card-price\'>' + item.price + '</span>';
+  const descriptionHtml = item.description ? '<p>' + item.description + '</p>' : '';
+  const imageHtml = item.image ? '<div class=\'menu-card-image\'><img src=\'' + item.image + '\' alt="' + safeName + '" loading=\'lazy\'></div>' : '';
+  return '<article class=\'menu-card\'' + drinkTypeAttribute + '>' + imageHtml + '<div class=\'menu-card-body\'><div class=\'menu-card-top\'><h3>' + safeName + '</h3>' + priceHtml + '</div>' + descriptionHtml + waterBadgeMarkup(item) + priceMarkup(item, index) + '</div></article>';
+}
+function foodGroupContent(group) {
+  return menuItems.filter(item => item.category === group).map(cardMarkup).join('');
+}
+function renderFoodMenu() {
+  menuGrid.innerHTML = foodGroups.map(group => '<section class="menu-category-section" data-menu-section="' + group + '"><div class="menu-section-heading"><span>' + categoryLabels[group] + '</span></div><div class="menu-section-grid">' + foodGroupContent(group) + '</div></section>').join('');
+  observeMenuSections();
+}
+function renderDrinksMenu() {
+  menuGrid.innerHTML = drinkTypes.map(type => '<section class="menu-category-section drink-type-group" data-drink-type="' + escapeMenuText(type) + '"><div class="menu-section-heading drink-type-heading"><span>' + escapeMenuText(type) + '</span></div><div class="menu-section-grid">' + drinkItems.filter(item => item.drinkType === type).map(cardMarkup).join('') + '</div></section>').join('');
+  observeMenuSections();
+}
+function centerNavButton(button, nav) {
+  if (!button || !nav) return;
+  if (getComputedStyle(nav).flexDirection === 'column' && nav.scrollHeight > nav.clientHeight) {
+    const navRect = nav.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
+    const target = nav.scrollTop + buttonRect.top - navRect.top - (nav.clientHeight - buttonRect.height) / 2;
+    nav.scrollTo({ top: Math.max(0, Math.min(target, nav.scrollHeight - nav.clientHeight)), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return;
+  }
+  if (nav.scrollWidth <= nav.clientWidth) return;
+  const target = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2;
+  nav.scrollTo({ left: Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth)), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function setFoodActive(category, centerTab = true) {
+  foodTabs.forEach(button => {
+    const active = button.dataset.category === category;
+    const wasActive = button.classList.contains('active');
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+    if (active && centerTab && !wasActive) centerNavButton(button, foodCategoryGrid);
+  });
+}
+function setDrinkActive(type, centerTab = true) {
+  drinkTypeNavButtons.forEach((button, key) => {
+    const active = key === type;
+    const wasActive = button.classList.contains('active');
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+    if (active && centerTab && !wasActive) centerNavButton(button, drinkTypeNav);
+  });
+}
+function observeMenuSections() {
+  if (window.menuScrollHandler) {
+    window.removeEventListener('scroll', window.menuScrollHandler);
+    window.removeEventListener('resize', window.menuScrollHandler);
+  }
+  window.menuScrollHandler = () => {
+    const isFood = window.activeMenuPath === 'food';
+    const isDrinks = window.activeMenuPath === 'drinks';
+    if (!isFood && !isDrinks) return;
+    const sections = [...menuGrid.querySelectorAll(isFood ? '[data-menu-section]' : '[data-drink-type]')];
+    if (!sections.length) return;
+    const menuRect = menuGrid.getBoundingClientRect();
+    if (menuRect.top > window.innerHeight * 0.75 || menuRect.bottom < 150) {
+      if (isFood) setFoodActive('all', false);
+      else setDrinkActive('all', false);
+      return;
+    }
+    const marker = Math.max(155, Math.min(245, window.innerHeight * 0.28));
+    const current = sections.filter(section => section.getBoundingClientRect().top <= marker).pop();
+    if (isFood) setFoodActive(current ? current.dataset.menuSection : 'all');
+    else setDrinkActive(current ? current.dataset.drinkType : 'all');
+  };
+  window.addEventListener('scroll', window.menuScrollHandler, { passive: true });
+  window.addEventListener('resize', window.menuScrollHandler, { passive: true });
+  requestAnimationFrame(window.menuScrollHandler);
+}
+function selectMenuPath(path) {
+  window.activeMenuPath = path;
+  menuGateway.hidden = true;
+  menuContent.hidden = false;
+  menuHeading.textContent = path === 'food' ? 'Food menu' : 'Drinks menu';
+  foodCategoryGrid.hidden = path !== 'food';
+  drinkTypeNav.hidden = path !== 'drinks';
+  menuFoot.hidden = path !== 'food';
+  if (path === 'food') {
+    setFoodActive('all', false);
+    renderFoodMenu();
+  } else {
+    setDrinkActive('all');
+    renderDrinksMenu();
+  }
+}
 
+const allDrinksButton = document.createElement('button');
+allDrinksButton.type = 'button';
+allDrinksButton.className = 'active';
+allDrinksButton.dataset.drinkType = 'all';
+allDrinksButton.setAttribute('role', 'tab');
+allDrinksButton.setAttribute('aria-selected', 'true');
+allDrinksButton.innerHTML = '<img src="' + drinkCategoryImages['All drinks'] + '" alt="" /><span><strong>All drinks</strong><small>Browse all</small></span>';
+drinkTypeNavButtons.set('all', allDrinksButton);
+drinkTypeNav.appendChild(allDrinksButton);
+drinkTypes.forEach(type => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = '';
+  button.dataset.drinkType = type;
+  button.setAttribute('role', 'tab');
+  button.setAttribute('aria-selected', 'false');
+  const illustration = drinkCategoryIllustrations[type];
+  const imageIndex = drinkSpriteTileByType[type];
+  if (illustration) {
+    button.dataset.categoryArt = 'illustration';
+    button.style.backgroundImage = 'url("' + illustration + '")';
+    button.style.backgroundSize = 'cover';
+    button.style.backgroundPosition = 'center';
+  } else {
+    if (!Number.isInteger(imageIndex) || imageIndex < 0 || imageIndex >= 28) throw new Error('Missing drink category image for ' + type);
+    const spriteColumn = imageIndex % 4;
+    const spriteRow = Math.floor(imageIndex / 4);
+    button.dataset.categoryArt = 'sprite';
+    button.style.backgroundImage = 'url("' + drinkCategorySprite + '")';
+    button.style.backgroundSize = '400% 700%';
+    button.style.backgroundPosition = (spriteColumn * 100 / 3) + '% ' + (spriteRow * 100 / 6) + '%';
+  }
+  button.innerHTML = '<span><strong>' + escapeMenuText(type) + '</strong><small>Browse category</small></span>';
+  drinkTypeNavButtons.set(type, button);
+  drinkTypeNav.appendChild(button);
+});
+
+document.querySelectorAll('[data-menu-path]').forEach(button => button.addEventListener('click', () => {
+  const page = button.dataset.menuPath === 'food' ? 'food-menu.html' : 'drinks-menu.html';
+  window.location.href = page;
+}));
+const menuBack = document.querySelector('[data-menu-back]');
+if (menuBack) menuBack.addEventListener('click', () => {
+  if (document.body.dataset.menuPage === 'food' || document.body.dataset.menuPage === 'drinks') {
+    window.location.href = 'menu.html';
+    return;
+  }
+  menuContent.hidden = true;
+  menuGateway.hidden = false;
+  window.activeMenuPath = 'gateway';
+  menuGateway.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  menuGateway.querySelector('[data-menu-path="food"]').focus({ preventScroll: true });
+});
+foodTabs.forEach(tab => tab.addEventListener('click', () => {
+  const category = tab.dataset.category;
+  setFoodActive(category);
+  const section = category === 'all' ? menuGrid.querySelector('[data-menu-section]') : menuGrid.querySelector('[data-menu-section="' + category + '"]');
+  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+drinkTypeNavButtons.forEach((button, type) => button.addEventListener('click', () => {
+  setDrinkActive(type);
+  const section = type === 'all' ? menuGrid.querySelector('[data-drink-type]') : menuGrid.querySelector('[data-drink-type="' + type + '"]');
+  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+const initialMenuPage = document.body.dataset.menuPage || 'gateway';
+if (initialMenuPage === 'food' || initialMenuPage === 'drinks') {
+  selectMenuPath(initialMenuPage);
+} else {
+  window.activeMenuPath = 'gateway';
+}
+document.querySelectorAll('a[href="#menu"]').forEach(link => link.addEventListener('click', () => {
+  if (window.activeMenuPath === 'gateway') return;
+  menuContent.hidden = true;
+  menuGateway.hidden = false;
+  window.activeMenuPath = 'gateway';
+}));
 document.addEventListener('click', event => { const button = event.target.closest('.quick-fab-toggle'); if (!button) return; const fab = button.closest('.quick-fab'); const open = fab.classList.toggle('is-open'); button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-label', open ? 'Close quick actions' : 'Open quick actions'); }); document.addEventListener('click', event => { const link = event.target.closest('.quick-fab-actions a'); if (!link) return; const fab = link.closest('.quick-fab'); const button = fab.querySelector('.quick-fab-toggle'); fab.classList.remove('is-open'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-label', 'Open quick actions'); });
 
 document.addEventListener('click', event => { const speedDial = document.querySelector('.speed-dial'); if (speedDial && !event.target.closest('.speed-dial')) { speedDial.classList.remove('is-open'); const toggle = speedDial.querySelector('.speed-dial-toggle'); const actions = speedDial.querySelector('.speed-dial-actions'); toggle.setAttribute('aria-expanded', 'false'); actions.setAttribute('aria-hidden', 'true'); } }); document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; const speedDial = document.querySelector('.speed-dial'); if (!speedDial) return; speedDial.classList.remove('is-open'); speedDial.querySelector('.speed-dial-toggle').setAttribute('aria-expanded', 'false'); speedDial.querySelector('.speed-dial-actions').setAttribute('aria-hidden', 'true'); });
